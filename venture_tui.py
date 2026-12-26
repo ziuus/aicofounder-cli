@@ -22,7 +22,7 @@ class MissionHeader(Static):
 # --- Phase Screens (Modernized) ---
 
 class BasePhaseScreen(Screen):
-    def __init__(self, state_manager: StateManager, agent_manager: AgentManager, current_project: dict):
+    def __init__(self, state_manager: StateManager, agent_manager: VentureAgentManager, current_project: dict):
         super().__init__()
         self.state_manager = state_manager
         self.agent_manager = agent_manager
@@ -279,8 +279,7 @@ class MainScreen(Screen):
                 yield Static(f"Welcome back, Founder. Select a mission phase to execute strategy for [cyan]{self.current_project['name']}[/cyan].", id="brief-text")
                 yield RichLog(id="main_chat", classes="chat-box", markup=True)
                 with Horizontal(id="chat-row"):
-                    yield Input(placeholder="Ask your AI Co-founder anything...", id="chat_in")
-                    yield Button("Ask", variant="primary", id="chat_send")
+                    yield Button("Review founder decisions", variant="primary", id="chat_send")
         yield Footer()
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
@@ -293,6 +292,10 @@ class MainScreen(Screen):
         }
         if event.button.id in screens:
             self.app.push_screen(screens[event.button.id](self.state_manager, self.agent_manager, self.current_project))
+        elif event.button.id == "chat_send":
+            from founder_workflow import read_ledger, render_ledger
+            from rich.text import Text
+            self.query_one("#main_chat", RichLog).write(Text(render_ledger(read_ledger(self.state_manager.db_path, self.current_project["name"]))))
         elif event.button.id == "p_switch":
             self.app.pop_screen()
 

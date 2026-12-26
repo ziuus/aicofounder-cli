@@ -29,7 +29,7 @@ async def run_minimal():
     async for chunk in manager.get_analysis_stream(name, idea, audience):
         console.print(chunk, end="", highlight=True)
     
-    console.print("\n\n[bold green]✔[/bold green] Analysis Complete. Pushed to venture-web.")
+    console.print("\n\n[bold green]✔[/bold green] Analysis complete. This session was not exported or published.")
 
 if __name__ == "__main__":
     try:

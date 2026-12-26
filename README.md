@@ -1,6 +1,6 @@
 # AICoFounder CLI (Gemini Bridged)
 
-A powerful, standalone Python CLI application that acts as your AI Co-Founder. It performs deep web research, validates your startup ideas, roasts your weak assumptions, and provides a concrete blueprint for building your product—all using your existing **Gemini CLI** authentication.
+A Python CLI for startup planning, evidence-based decisions and optional AI-assisted research. The offline founder ledger is available without provider authentication; live model integrations are not independently verified by this change.
 
 > Building this in the open — if it saves you time, a star helps others find it.
 > Found a bug, or have an idea? [Open an issue](https://github.com/ziuus/aicofounder-cli/issues).
@@ -8,7 +8,7 @@ A powerful, standalone Python CLI application that acts as your AI Co-Founder. I
 
 ## Features
 
-- **Gemini CLI Bridge**: No separate API keys or quotas to manage. It uses your existing `gemini` login.
+- **Gemini CLI Bridge (held)**: Previously used the existing `gemini` login; unattended tool approval is disabled pending a verified read-only integration. Offline founder decisions are available now.
 - **Rich Terminal UI**: Gorgeous formatting, spinners, and Markdown rendering powered by `rich`.
 - **Autonomous Research**: Free, real-time web scraping using `duckduckgo-search` to find direct competitors and market data.
 - **Brutal Validation**: Critically analyzes your idea, points out flaws, identifies your USP, and gives you a tech stack roadmap.
@@ -17,7 +17,7 @@ A powerful, standalone Python CLI application that acts as your AI Co-Founder. I
 
 ## Installation
 
-1. Make sure you have Python 3 installed and the **Gemini CLI** authenticated.
+1. Use Python 3.10+ for the offline founder workflow. Optional interactive AI modes require their dependencies and a separately configured, verified provider. The Gemini bridge is held.
 2. Create a virtual environment and install dependencies:
    ```bash
    cd ~/Projects/aicofounder-cli
@@ -45,5 +45,46 @@ If it doesnt work
 
 Follow the interactive prompts to share your idea, target audience, and current progress!
 
+## Offline founder decisions (no AI provider required)
+
+Create a project locally without a provider, or use an existing Venture workspace project, then maintain explicit, append-only evidence and experiments:
+
+```bash
+python main.py --founder "My project" init --idea "Trip change desk" --audience "Tour operators" --problem "Supplier confirmations are scattered"
+python main.py --founder "My project" hypothesis --id h1 --domain customer --claim "Small operators need to track itinerary changes" --impact high
+python main.py --founder "My project" evidence --id e1 --hypothesis h1 --direction support --method interview --source "Interview note A (synthetic)" --observed-on 2026-01-01 --observation "One operator described a manual workaround"
+python main.py --founder "My project" experiment --id x1 --hypothesis h1 --method "Interview five operators" --metric "Operators reporting the problem" --threshold "At least 3 of 5" --deadline 2026-01-15 --pass-action "Prototype the workflow" --fail-action "Revisit the segment"
+python main.py --founder "My project" show
+python main.py --founder "My project" export
+```
+
+Set an explicit stage (discovery, validation, launch or growth) using `stage --id stage1 --stage validation`; it supplies stage-specific review guidance, without overriding contradictory evidence. Run `python main.py --founder "My project" frameworks` to list versioned structured model fields. Add a model with `model --id m1 --hypothesis h1 --framework customer_job --inputs '{...}'`, using exactly the listed fields and JSON null for unknowns. Sizing, prioritization, sales funnel, contribution margin, cash-runway and cohort arithmetic use only entered scenario inputs and do not infer missing values. Use `--help` on each subcommand for recording results and other fields. The ledger is stored separately in the existing local SQLite project database, survives normal project saves, and appears in exported reports. Evidence and outcomes are user-reported, not independently verified; conflicting evidence remains visible. Unassessed domains remain open, and the numbers are explicit scenario arithmetic, not verified market estimates or legal and financial determinations. The workflow is not an autonomous execution or payment system.
+
+The founder brief record is a draft-only handoff for a marketing/demo experiment; it includes audience, problem, hook, before/after, action, benefit, CTA, caption, source, rights, format, owner and next date. It does not render or publish media.
+
 ## How it works
-This tool invokes the `gemini` command in headless mode (`gemini -p "..." --output-format json`) to perform AI analysis. This means it inherits your current login session, safety settings, and AI models from the Gemini CLI.
+The previous bridge invoked the `gemini` command in headless mode (`gemini -p "..." --output-format json`) to perform AI analysis. The Gemini bridge is intentionally on hold until read-only tool permissions can be verified; the prior invocation enabled unattended tool approval. The offline founder workflow does not invoke any model. Existing Groq text-only analysis remains separately available if configured; no external provider behavior was verified in this change.
+
+### Local report exports
+
+The TUI uses local SQLite project state and exports Markdown into the repository's
+`reports/` directory. A custom `StateManager(db_path=...)` uses a `reports/`
+directory beside that database. A completed report keeps the existing named
+timestamp format; repeats within the same second get `_2`, `_3`, etc. An
+existing file is not replaced. Exports finish in a private temporary file before
+exclusive publication; the destination filesystem must support hardlinks. If a
+write or publication fails, or the 1,000 timestamp variants are exhausted, the
+operation raises an error rather than overwrite an earlier report. This is
+verified on a disposable Linux filesystem, not all native filesystems. Use a trusted local report directory. Simple ASCII names retain their existing filename format; other project names use a bounded SHA-256 encoded component, never a path. The full project name remains in the report.
+
+Offline report regression (Python standard library only):
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+This validates the report/storage path only. The full Textual UI, live provider
+integration and user accounts are unverified. The historical consumer
+Gemini CLI service [transitioned in June 2026](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/);
+the legacy bridge description above is not proof of a current free entitlement
+or quota. Check actual authorized provider setup, rights, and cost limits before
+any hosted run. No model or web requests are needed for the offline report tests.

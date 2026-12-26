@@ -116,31 +116,12 @@ Generate a comprehensive validation report including Executive Summary, Competit
 # --- Lightweight Gemini CLI Backend Implementation ---
 class LightweightGeminiEngine(BaseAgentEngine):
     def _run_gemini_cli(self, prompt: str, repo_path: str = None) -> str:
-        # Note: This relies on the 'gemini' CLI tool being installed and authenticated
-        cmd = ["gemini", "-y", "--output-format", "json"]
-        if repo_path:
-            cmd.extend(["--include-directories", os.path.abspath(repo_path)])
-        cmd.extend(["-p", prompt])
-        
-        try:
-            result = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                check=True
-            )
-            
-            json_match = re.search(r'(\{.*\})', result.stdout, re.DOTALL)
-            if json_match:
-                json_str = json_match.group(1)
-                data = json.loads(json_str)
-                return data.get("response", "No response received from Gemini CLI.")
-            else:
-                return f"Failed to find JSON in Gemini CLI output.\nRaw Output: {result.stdout}"
-        except subprocess.CalledProcessError as e:
-            return f"Gemini CLI failed. Error: {e.stderr}"
-        except Exception as e:
-            return f"Error communicating with Gemini CLI bridge: {e}"
+        # Previous implementation enabled unattended tool approval. Until a
+        # read-only invocation is verified, do not launch the CLI or pass a repo.
+        raise RuntimeError(
+            "Gemini CLI advisory bridge on hold: read-only tool permissions "
+            "have not been verified. Use python main.py --founder for offline decisions."
+        )
 
     def perform_research(self, query: str, max_results: int = 5) -> str:
         from ddgs import DDGS
