@@ -10,10 +10,10 @@ from rich.text import Text
 
 if __package__:
     from .state_manager import StateManager
-    from .agent_manager import VentureAgentManager
+    from .agent_manager import VentureAgentManager, ProviderError, require_text
 else:
     from state_manager import StateManager
-    from agent_manager import VentureAgentManager
+    from agent_manager import VentureAgentManager, ProviderError, require_text
 
 # --- Modern Components ---
 
@@ -22,16 +22,47 @@ class MissionHeader(Static):
     def compose(self) -> ComposeResult:
         with Horizontal():
             yield Label("🚀 [bold]Venture[/bold] | Mission Control", id="app-title")
-            yield Static("", id="status-indicator")
+            yield Static(self.app.agent_manager.provider_status(), id="status-indicator")
 
 # --- Phase Screens (Modernized) ---
 
 class BasePhaseScreen(Screen):
+    BINDINGS = [Binding("escape", "phase_back", "Back")]
+    DEFAULT_CSS = """
+    BasePhaseScreen .main-container { grid-size: 2 1; height: 1fr; }
+    BasePhaseScreen #phase-back { height: 3; }
+    """
     def __init__(self, state_manager: StateManager, agent_manager: VentureAgentManager, current_project: dict):
         super().__init__()
         self.state_manager = state_manager
         self.agent_manager = agent_manager
         self.current_project = current_project
+        self.provider_busy = False
+
+    def action_phase_back(self) -> None:
+        if self.provider_busy:
+            self.notify_user("Wait for the current AI request to finish.", severity="warning")
+        else:
+            self.app.pop_screen()
+
+    def try_begin_provider(self) -> bool:
+        if self.provider_busy:
+            self.notify_user("An AI request is already running.", severity="warning")
+            return False
+        self.provider_busy = True
+        return True
+
+    def finish_provider(self) -> None:
+        self.provider_busy = False
+        self.query_one("#status-indicator", Static).update(
+            Text(self.agent_manager.provider_status())
+        )
+
+    def save_analysis(self, **fields) -> None:
+        candidate = dict(self.current_project)
+        candidate.update(fields)
+        self.state_manager.save_project(self.current_project["name"], candidate)
+        self.current_project.update(fields)
 
     def notify_user(self, message: str, title: str = "Info", severity: str = "information"):
         self.app.notify(message, title=title, severity=severity)
@@ -40,7 +71,7 @@ class IdeaDiscoveryScreen(BasePhaseScreen):
     def compose(self) -> ComposeResult:
         yield MissionHeader()
         with Container(classes="main-container"):
-            with Vertical(id="input-area", classes="glass-panel"):
+            with VerticalScroll(id="input-area", classes="glass-panel"):
                 yield Static("[bold cyan]0. Reverse Discovery[/bold cyan]\nFind gaps based on your profile.")
                 yield Label("Your Skills", classes="field-label")
                 self.skills_input = Input(placeholder="Python, Rust, UX Design...", value=self.current_project.get("user_skills", ""))
@@ -53,15 +84,21 @@ class IdeaDiscoveryScreen(BasePhaseScreen):
             
             with Vertical(id="display-area", classes="glass-panel"):
                 yield Label("AI Strategy Suggestions", classes="section-title")
-                self.log = RichLog(id="ideas_log", wrap=True, highlight=True, markup=True)
-                yield self.log
+                self.output_log = RichLog(id="ideas_log", wrap=True, highlight=True, markup=True)
+                yield self.output_log
+        yield Button("Back", id="phase-back")
         yield Footer()
 
     def on_mount(self) -> None:
         if self.current_project.get("generated_ideas"):
-            self.log.write(self.current_project["generated_ideas"])
+            self.output_log.write(Text(str(self.current_project["generated_ideas"])))
 
     async def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "phase-back":
+            self.action_phase_back()
+            return
+        if self.provider_busy:
+            return
         if event.button.id == "find_ideas_button":
             skills = self.skills_input.value.strip()
             interests = self.interests_input.value.strip()
@@ -69,30 +106,31 @@ class IdeaDiscoveryScreen(BasePhaseScreen):
                 self.notify_user("Please enter your profile data.", severity="error")
                 return
             
+            if not self.try_begin_provider():
+                return
             self.query_one("#discovery_progress").remove_class("hidden")
-            self.log.clear()
-            self.log.write("[bold cyan]Consulting the Strat-Agent...[/bold cyan]\n")
+            self.output_log.clear()
+            self.output_log.write("[bold cyan]Consulting the Strat-Agent...[/bold cyan]\n")
             self.run_worker(self.perform_discovery(skills, interests))
 
     async def perform_discovery(self, skills: str, interests: str):
         try:
             # FIX: Using asyncio.to_thread for blocking agent calls
             ideas = await asyncio.to_thread(self.agent_manager.current_engine.find_ideas, skills, interests)
-            self.log.write(ideas)
-            self.current_project["generated_ideas"] = ideas
-            self.current_project["user_skills"] = skills
-            self.current_project["user_interests"] = interests
-            self.state_manager.save_project(self.current_project["name"], self.current_project)
+            ideas = require_text(ideas)
+            self.save_analysis(generated_ideas=ideas, user_skills=skills, user_interests=interests)
+            self.output_log.write(Text(ideas))
         except Exception as e:
-            self.log.write(f"[bold red]Discovery Error: {e}[/bold red]")
+            self.output_log.write(Text("Discovery Error: " + (str(e) if isinstance(e, ProviderError) else "operation failed; previous result unchanged."), style="red"))
         finally:
             self.query_one("#discovery_progress").add_class("hidden")
+            self.finish_provider()
 
 class ResearchScreen(BasePhaseScreen):
     def compose(self) -> ComposeResult:
         yield MissionHeader()
         with Container(classes="main-container"):
-            with Vertical(id="research-controls", classes="glass-panel"):
+            with VerticalScroll(id="research-controls", classes="glass-panel"):
                 yield Static("[bold cyan]1. Deep Research[/bold cyan]\nAutonomous market gap analysis.")
                 self.query_input = Input(placeholder="Describe market or problem...", value=self.current_project.get("research_query", ""))
                 yield self.query_input
@@ -101,34 +139,40 @@ class ResearchScreen(BasePhaseScreen):
             
             with Vertical(id="research-display", classes="glass-panel"):
                 yield Label("Market Intelligence", classes="section-title")
-                self.log = RichLog(id="research_log", wrap=True, highlight=True, markup=True)
-                yield self.log
+                self.output_log = RichLog(id="research_log", wrap=True, highlight=True, markup=True)
+                yield self.output_log
+        yield Button("Back", id="phase-back")
         yield Footer()
 
     def on_mount(self) -> None:
         if self.current_project.get("research_data"):
-            self.log.write(self.current_project["research_data"])
+            self.output_log.write(Text(str(self.current_project["research_data"])))
 
     async def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "phase-back":
+            self.action_phase_back()
+            return
+        if self.provider_busy:
+            return
         if event.button.id == "start_research_button":
             query = self.query_input.value.strip()
-            if query:
+            if query and self.try_begin_provider():
                 self.query_one("#research_progress").remove_class("hidden")
-                self.log.clear()
-                self.log.write(f"[bold cyan]Scouring web for: {query}...[/bold cyan]\n")
+                self.output_log.clear()
+                self.output_log.write(Text(f"Scouring web for: {query}...", style="cyan"))
                 self.run_worker(self.perform_research(query))
 
     async def perform_research(self, query: str):
         try:
             results = await asyncio.to_thread(self.agent_manager.current_engine.perform_research, query)
-            self.log.write(results)
-            self.current_project["research_data"] = results
-            self.current_project["research_query"] = query
-            self.state_manager.save_project(self.current_project["name"], self.current_project)
+            results = require_text(results)
+            self.save_analysis(research_data=results, research_query=query)
+            self.output_log.write(Text(results))
         except Exception as e:
-            self.log.write(f"[bold red]Research Error: {e}[/bold red]")
+            self.output_log.write(Text("Research Error: " + (str(e) if isinstance(e, ProviderError) else "operation failed; previous result unchanged."), style="red"))
         finally:
             self.query_one("#research_progress").add_class("hidden")
+            self.finish_provider()
 
 class CanvasScreen(BasePhaseScreen):
     DEFAULT_CSS = """
@@ -185,7 +229,7 @@ class ValidationScreen(BasePhaseScreen):
     def compose(self) -> ComposeResult:
         yield MissionHeader()
         with Container(classes="main-container"):
-            with Vertical(classes="glass-panel"):
+            with VerticalScroll(classes="glass-panel"):
                 yield Static("[bold cyan]3. Adversarial Validation[/bold cyan]\nBrutal roasts and risk assessment.")
                 yield Button("Run Venture Roast", variant="warning", id="run_roast")
                 yield Button("Export Final Report", variant="success", id="export_report")
@@ -193,19 +237,27 @@ class ValidationScreen(BasePhaseScreen):
             
             with Vertical(classes="glass-panel"):
                 yield Label("Brutal Truth Log", classes="section-title")
-                self.log = RichLog(id="roast_log", wrap=True, highlight=True, markup=True)
-                yield self.log
+                self.output_log = RichLog(id="roast_log", wrap=True, highlight=True, markup=True)
+                yield self.output_log
+        yield Button("Back", id="phase-back")
         yield Footer()
 
     def on_mount(self) -> None:
         if self.current_project.get("validation_report"):
-            self.log.write(self.current_project["validation_report"])
+            self.output_log.write(Text(str(self.current_project["validation_report"])))
 
     async def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "phase-back":
+            self.action_phase_back()
+            return
+        if self.provider_busy:
+            return
         if event.button.id == "run_roast":
+            if not self.try_begin_provider():
+                return
             self.query_one("#roast_progress").remove_class("hidden")
-            self.log.clear()
-            self.log.write("[bold orange3]Initiating adversarial audit...[/bold orange3]\n")
+            self.output_log.clear()
+            self.output_log.write("[bold orange3]Initiating adversarial audit...[/bold orange3]\n")
             self.run_worker(self.perform_roast())
         elif event.button.id == "export_report":
             path = self.state_manager.export_report(self.current_project["name"])
@@ -215,22 +267,23 @@ class ValidationScreen(BasePhaseScreen):
         idea = self.current_project.get("idea", "")
         audience = self.current_project.get("audience", "")
         if not idea:
-            self.log.write("[red]Error: Define your idea in Phase 2 first![/red]")
+            self.output_log.write("[red]Error: Define your idea in Phase 2 first![/red]")
         else:
             try:
                 report = await asyncio.to_thread(self.agent_manager.current_engine.validate_idea, idea, audience, "MVP stage", self.current_project.get("research_data", ""))
-                self.log.write(report)
-                self.current_project["validation_report"] = report
-                self.state_manager.save_project(self.current_project["name"], self.current_project)
+                report = require_text(report)
+                self.save_analysis(validation_report=report)
+                self.output_log.write(Text(report))
             except Exception as e:
-                self.log.write(f"[red]Roast Error: {e}[/red]")
+                self.output_log.write(Text("Roast Error: " + (str(e) if isinstance(e, ProviderError) else "operation failed; previous result unchanged."), style="red"))
         self.query_one("#roast_progress").add_class("hidden")
+        self.finish_provider()
 
 class BuildScreen(BasePhaseScreen):
     def compose(self) -> ComposeResult:
         yield MissionHeader()
         with Container(classes="main-container"):
-            with Vertical(classes="glass-panel"):
+            with VerticalScroll(classes="glass-panel"):
                 yield Static("[bold cyan]4. Technical Blueprint[/bold cyan]\nRoadmaps and Code Audits.")
                 yield Button("Generate Tech Roadmap", variant="primary", id="gen_roadmap")
                 yield Label("Codebase Path", classes="field-label")
@@ -241,32 +294,60 @@ class BuildScreen(BasePhaseScreen):
             
             with Vertical(classes="glass-panel"):
                 yield Label("Architectural Analysis", classes="section-title")
-                self.log = RichLog(id="build_log", wrap=True, highlight=True, markup=True)
-                yield self.log
+                self.output_log = RichLog(id="build_log", wrap=True, highlight=True, markup=True)
+                yield self.output_log
+        yield Button("Back", id="phase-back")
         yield Footer()
 
     async def on_button_pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "phase-back":
+            self.action_phase_back()
+            return
+        if self.provider_busy:
+            return
         if event.button.id == "gen_roadmap":
-            self.log.write("[bold cyan]Architecting MVP roadmap...[/bold cyan]")
-            self.current_project["mvp_roadmap"] = "Phase 1: Architecture Core. Phase 2: AI Logic. Phase 3: Deployment."
-            self.state_manager.save_project(self.current_project["name"], self.current_project)
-            self.log.write(self.current_project["mvp_roadmap"])
+            if not self.try_begin_provider():
+                return
+            self.query_one("#build_progress").remove_class("hidden")
+            self.output_log.write(Text("Requesting a technical roadmap...", style="cyan"))
+            self.run_worker(self.perform_roadmap())
         elif event.button.id == "run_audit":
+            if not self.try_begin_provider():
+                return
             path = self.path_input.value.strip()
             self.query_one("#build_progress").remove_class("hidden")
-            self.log.write(f"[bold yellow]Auditing: {path}[/bold yellow]\n")
+            self.output_log.write(Text(f"Auditing: {path}", style="yellow"))
             self.run_worker(self.perform_audit(path))
+
+    async def perform_roadmap(self):
+        try:
+            result = await asyncio.to_thread(
+                self.agent_manager.current_engine.generate_roadmap,
+                self.current_project.get("idea", ""),
+                self.current_project.get("audience", ""),
+                self.current_project.get("problem", ""),
+            )
+            result = require_text(result)
+            self.save_analysis(mvp_roadmap=result)
+            self.output_log.write(Text(result))
+        except Exception as e:
+            self.output_log.write(Text("Roadmap Error: " + (str(e) if isinstance(e, ProviderError)
+                                    else "operation failed; previous result unchanged."), style="red"))
+        finally:
+            self.query_one("#build_progress").add_class("hidden")
+            self.finish_provider()
 
     async def perform_audit(self, path: str):
         try:
             audit = await asyncio.to_thread(self.agent_manager.current_engine.analyze_codebase, path)
-            self.log.write(audit)
-            self.current_project["codebase_audit"] = audit
-            self.state_manager.save_project(self.current_project["name"], self.current_project)
+            audit = require_text(audit)
+            self.save_analysis(codebase_audit=audit)
+            self.output_log.write(Text(audit))
         except Exception as e:
-            self.log.write(f"[red]Audit Error: {e}[/red]")
+            self.output_log.write(Text("Audit Error: " + (str(e) if isinstance(e, ProviderError) else "operation failed; previous result unchanged."), style="red"))
         finally:
             self.query_one("#build_progress").add_class("hidden")
+            self.finish_provider()
 
 # --- Main Landing ---
 

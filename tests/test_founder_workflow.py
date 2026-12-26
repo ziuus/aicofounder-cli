@@ -188,7 +188,8 @@ class FounderTests(unittest.TestCase):
         self.assertEqual(r.returncode,0);self.assertIn("Offline founder commands",r.stdout)
         tree=ast.parse((ROOT/"venture_tui.py").read_text())
         screen=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=="BasePhaseScreen")
-        annotation=screen.body[0].args.args[2].annotation
+        initializer=next(n for n in screen.body if isinstance(n,ast.FunctionDef) and n.name=="__init__")
+        annotation=initializer.args.args[2].annotation
         self.assertEqual(annotation.id,"VentureAgentManager")
         main_screen=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=="MainScreen")
         handler=next(n for n in main_screen.body if isinstance(n,ast.FunctionDef) and n.name=="on_button_pressed")
@@ -197,7 +198,8 @@ class FounderTests(unittest.TestCase):
         provider_tree=ast.parse((ROOT/"agent_manager.py").read_text())
         engine=next(n for n in provider_tree.body if isinstance(n,ast.ClassDef) and n.name=="LightweightGeminiEngine")
         method=next(n for n in engine.body if isinstance(n,ast.FunctionDef) and n.name=="_run_gemini_cli")
-        isolated=ast.Module(body=[method],type_ignores=[])
+        error_type=next(n for n in provider_tree.body if isinstance(n,ast.ClassDef) and n.name=="ProviderError")
+        isolated=ast.Module(body=[error_type,method],type_ignores=[])
         ns={};exec(compile(isolated,"isolated","exec"),ns)
         with self.assertRaisesRegex(RuntimeError,"read-only tool permissions"): ns["_run_gemini_cli"](None,"synthetic prompt")
         self.assertNotIn("Pushed to venture-web",(ROOT/"venture_minimal.py").read_text())

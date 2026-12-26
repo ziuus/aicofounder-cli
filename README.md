@@ -1,6 +1,6 @@
 # AICoFounder CLI (Gemini Bridged)
 
-A Python CLI for startup planning, evidence-based decisions and optional AI-assisted research. The offline founder ledger is available without provider authentication; live model integrations are not independently verified by this change.
+A Python CLI for startup planning, evidence-based decisions and optional AI-assisted research. The founder ledger defaults offline and requires no model or account. Explicit local AI advisory mode can run against a separately launched loopback OpenAI-compatible server; one small CPU model was tested locally. Hosted provider code is available but no live hosted account, entitlement, or key was verified.
 
 > Building this in the open — if it saves you time, a star helps others find it.
 > Found a bug, or have an idea? [Open an issue](https://github.com/ziuus/aicofounder-cli/issues).
@@ -10,7 +10,8 @@ A Python CLI for startup planning, evidence-based decisions and optional AI-assi
 
 - **Gemini CLI Bridge (held)**: Previously used the existing `gemini` login; unattended tool approval is disabled pending a verified read-only integration. Offline founder decisions are available now.
 - **Rich Terminal UI**: Gorgeous formatting, spinners, and Markdown rendering powered by `rich`.
-- **Optional research integration (not live-tested)**: uses `ddgs` for search and requires verified, authorized provider setup where applicable.
+- **Optional hosted Groq research integration (not live-tested)**: requires explicit provider selection and exported key; uses `ddgs` search only in hosted mode. Confirm your own plan and data permissions before use.
+- **Local AI advisory**: explicitly configured numeric loopback only; no cloud key, no automatic web research or external tools, bounded requests. Small models generate draft advice, not verified evidence.
 - **Brutal Validation**: Critically analyzes your idea, points out flaws, identifies your USP, and gives you a tech stack roadmap.
 - **MVP Codebase Validation**: (New!) Analyze your existing repository to audit your code's scalability, technical debt, and implementation maturity.
 - **Auto-Reports**: Saves a detailed `.md` report of your validation session to your local machine.
@@ -39,7 +40,7 @@ aicofounder
 
 The source-checkout workflow remains supported: from the repository root,
 `python -m pip install -r requirements.txt`, then `python main.py`.
-The optional interactive provider modes remain separately unverified.
+The optional hosted provider remains unverified. Local CPU inference was exercised with the documented loopback setup below.
 
 For the verified CPython 3.12 Linux x86_64 dependency set, the lock pins the
 public build and optional runtime wheels with SHA-256 hashes. It is not a
@@ -100,8 +101,68 @@ Set an explicit stage (discovery, validation, launch or growth) using `stage --i
 
 The founder brief record is a draft-only handoff for a marketing/demo experiment; it includes audience, problem, hook, before/after, action, benefit, CTA, caption, source, rights, format, owner and next date. It does not render or publish media.
 
-## How it works
-The previous bridge invoked the `gemini` command in headless mode (`gemini -p "..." --output-format json`) to perform AI analysis. The Gemini bridge is intentionally on hold until read-only tool permissions can be verified; the prior invocation enabled unattended tool approval. The offline founder workflow does not invoke any model. Existing Groq text-only analysis remains separately available if configured; no external provider behavior was verified in this change.
+## Optional AI providers (explicit opt-in)
+
+The default is offline. AI action buttons give an actionable message without
+launching an external request when no provider is selected. The terminal
+status distinguishes not configured, configured (connection not verified),
+and a successful response in this session. Failures, timeouts, empty/malformed
+responses and truncated local responses do not replace previous good results.
+
+### Local advisory (no hosted account required)
+
+Start your own trusted OpenAI-compatible local server with only a numeric loopback
+bind. The software does not fetch models or start a server automatically. For
+example, an already-installed llama.cpp server can run a small approved GGUF:
+
+```sh
+llama-server -m /path/to/your-approved-model.gguf --alias local-founder \
+  --host 127.0.0.1 --port 17938 -ngl 0 -t 4 -tb 4 -c 2048 -np 1 \
+  --no-ui --no-agent --no-ui-mcp-proxy --timeout 30
+export AICOFOUNDER_PROVIDER=local
+export AICOFOUNDER_LOCAL_URL=http://127.0.0.1:17938/v1
+export AICOFOUNDER_LOCAL_MODEL=local-founder
+aicofounder --minimal
+```
+
+Use an installed server with documented flags appropriate to your version;
+the tested version was llama.cpp b13368, with its built-in UI and agent
+functions disabled. Use a model you have permission to run. Only the exact
+HTTP 127.0.0.1 numeric endpoint with an explicit port and /v1 path is accepted.
+No proxy, credentials, redirects or automatic hosted fallback; 30-second
+request timeout, 256 completion tokens, bounded prompt and response size.
+Local mode does not scrape the web: record your own evidence and review output.
+The small Qwen2.5-0.5B-Instruct Q4_K_M example (491 MB model file) produced
+an advisory response in both source and freshly installed CLI and TUI,
+with persistent synthetic project data. A disposable Python 3.12 installation
+from a clean wheel and cached hash-locked dependencies passed pip check. This verifies connectivity, not comprehensive analysis quality,
+accuracy or the memory budget of every model. Physical devices remain untested.
+
+### Hosted Groq (optional, may incur charges depending on your account)
+
+Confirm your exact account plan, model access and usage limits before using any
+external provider. Groq Free and Developer tiers differ; a key is not proof
+of a free plan. See [Groq rate limits](https://console.groq.com/docs/rate-limits)
+and [billing FAQ](https://console.groq.com/docs/billing-faqs).
+No secrets are loaded from tracked or automatically discovered .env files.
+Export your own authorized key securely in your shell (do not embed it in code):
+
+```sh
+export AICOFOUNDER_PROVIDER=groq
+export GROQ_MODEL=openai/gpt-oss-120b
+# Export GROQ_API_KEY securely through your existing secret setup.
+aicofounder
+```
+
+Groq's legacy Llama 3.3 70B model was [retired on Free and Developer plans
+August 16, 2026](https://console.groq.com/docs/deprecations); the default is the
+documented replacement, overridable for your actual authorized account. The
+SDK uses bounded requests, no automatic retries, and explicit successful text
+validation. Hosted research runs a search request only after explicit opt-in
+and a configured provider. The technical audit sends a limited listing of
+non-hidden relative filenames, not file contents, and labels this limit.
+The previous Gemini CLI bridge remains disabled pending safe, current
+read-only permissions and service support. No automatic provider fallback.
 
 ### Local report exports
 
@@ -129,12 +190,15 @@ The focused headless Textual tests also exercise a fresh project and canvas,
 stage, hypothesis, evidence, experiment, reported result, restart, prioritized
 review, repeated exclusive export, invalid-date correction and cancel with
 no write. The framework selection mapping and blank-input encoding were checked for
-all 12 schemas, with actual Textual entry, correction, restart, review and export of
-market sizing, unit economics, a customer job, and a complete draft marketing
-brief. Tests cover literal decimal values, unknowns retained as null, invalid
+all 12 schemas, with actual Textual entry, correction, restart, review and export
+of each structured framework model and a complete draft marketing brief. Tests cover literal decimal values, unknowns retained as null, invalid
 nested counts, rejected cross-project/mismatched choices and missing rights.
-They were run on Python 3.12 and Textual 8.2.8; other UI screens, physical
-terminal rendering, live providers and user accounts remain unverified. The historical consumer
+They were run on Python 3.12 and Textual 8.2.8; all five previously broken AI UI actions were additionally exercised with
+synthetic SDK responses and isolated SQLite (success, timeout and missing
+configuration), plus direct malformed/auth/rate-limit/null response tests.
+The local transport rejects remote URLs and redirects. The actual local CPU
+mode was exercised separately. Hosted live inference, user accounts and
+physical terminal rendering remain unverified. The historical consumer
 Gemini CLI service [transitioned in June 2026](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/);
 the legacy bridge description above is not proof of a current free entitlement
 or quota. Check actual authorized provider setup, rights, and cost limits before
