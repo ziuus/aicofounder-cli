@@ -158,6 +158,58 @@ aicofounder --provider local --minimal
 An explicit flag takes precedence over AICOFOUNDER_PROVIDER for this invocation.
 The structured `--founder` commands remain offline, without any AI backend.
 
+### Existing locally installed coding CLIs (experimental, opt-in)
+
+The tool may invoke Claude Code or Codex installed on your own POSIX machine.
+These are **prompt-only advisory** adapters, not autonomous coding agents. They
+do not browse, inspect projects, send repo paths, launch subagents or use
+external tools. The user's verified personal plan must have extra billing
+disabled; normal local login is reused by the CLI, never loaded or copied by
+AICoFounder. Do not use these with managed/enterprise configurations or paid
+API credentials. An existing login does not prove a no-cost entitlement.
+
+After verifying your own plan, actual CLI install and absence of managed
+customizations, opt in for the current shell only. This is an acknowledgement,
+not a secret, price guarantee or billing switch.
+
+```sh
+export AICOFOUNDER_CLAUDE_CONSENT=personal-plan-no-extra-billing-no-managed-hooks
+aicofounder --provider claude --minimal
+# OR, for your installed Codex:
+export AICOFOUNDER_CODEX_CONSENT=personal-plan-no-extra-billing-no-managed-hooks
+aicofounder --provider codex --minimal
+```
+
+The project dashboard also exposes these options. Choosing one does not run the
+executable or authenticate; an actual analysis request runs a bounded child
+process in an empty temporary working directory. Claude Code checks version
+2.1.259 or newer and its CLI-reported personal claude.ai authentication method;
+the adapter denies known managed policy files. It disables built-in and MCP
+tools, hooks, slash expansion, chrome and session persistence, and denies all
+permission prompts. Codex uses read-only, ephemeral mode, no approval
+escalation, user config ignored, disables shell/unified exec, hooks, plugins,
+apps, goals, memory, subagents, image tool and web search, and requires its
+ChatGPT sign-in. Unsupported flags, stale login, output errors, tool events or
+timeouts fail closed. The allowed environment contains only HOME, filtered
+PATH and basic terminal metadata; custom credential stores may not work.
+
+These modes are not a security boundary against a malicious CLI binary or
+administrator-managed settings; only use trusted official binaries and a
+verified personal/unmanaged account. To avoid disclosing input, use
+non-confidential text only. An actual login is not tested here; fake executable
+tests exercise the transport and failure behavior. The native CLI itself may
+refresh its own cached login or report metered usage; no account changes are
+made by AICoFounder. Do not enable paid overages.
+
+Antigravity and OpenCode are visible but disabled: their documented headless
+modes do not yet establish a safe isolated no-tool startup when global
+customizations/hooks/plugins are present. No arbitrary command fallback.
+Official references: [Claude CLI](https://code.claude.com/docs/en/cli-reference),
+[Claude managed hooks](https://code.claude.com/docs/en/hooks),
+[Codex read-only example](https://developers.openai.com/cookbook/examples/codex/code_modernization),
+[Antigravity headless](https://antigravity.google/docs/cli/headless/),
+[OpenCode configuration](https://opencode.ai/docs/config/).
+
 ### Hosted Groq (optional, may incur charges depending on your account)
 
 Confirm your exact account plan, model access and usage limits before using any

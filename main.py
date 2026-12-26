@@ -7,11 +7,11 @@ def main():
     args = sys.argv[1:]
     provider = None
     if args and args[0] == "--providers":
-        print("offline: default, no model calls\nlocal: explicit loopback CPU AI\ngroq: hosted API, check cost and credentials\nGemini CLI: disabled")
+        print("offline: default, no model calls\nlocal: explicit loopback CPU AI\ngroq: hosted API, check cost and credentials\nclaude: personal logged-in CLI, opt-in only\ncodex: personal logged-in CLI, opt-in only\nAntigravity/OpenCode: unavailable (tool isolation not verified)\nGemini CLI: disabled")
         return 0
     if args and args[0] == "--provider":
-        if len(args) < 2 or args[1] not in ("offline", "local", "groq"):
-            print("Use --provider offline, local or groq. Gemini CLI is disabled.", file=sys.stderr)
+        if len(args) < 2 or args[1] not in ("offline", "local", "groq", "claude", "codex"):
+            print("Use --provider offline, local, groq, claude or codex. Antigravity/OpenCode/Gemini are unavailable.", file=sys.stderr)
             return 2
         provider = args[1]
         args = args[2:]
@@ -20,7 +20,7 @@ def main():
             return 2
     try:
         if args and args[0] in ("--help", "-h"):
-            print(f"Usage: {command} [--provider offline|local|groq] [--minimal] or --founder [--db PATH] PROJECT COMMAND")
+            print(f"Usage: {command} [--provider offline|local|groq|claude|codex] [--minimal] or --founder [--db PATH] PROJECT COMMAND")
             print("Offline founder commands: init, show, export, frameworks, stage, hypothesis, evidence, experiment, result, model, brief")
             print("Use --providers to list available backend types; selecting a provider does not invoke it.")
             print("Use --version to see installed package metadata.")

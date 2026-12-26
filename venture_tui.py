@@ -429,6 +429,14 @@ class ProviderScreen(Screen):
             yield Static("Requires a loopback /v1 server and model alias from the environment. No cloud key.", classes="description")
             yield Button("Groq - hosted API (plan may charge)", id="provider-groq", variant="warning")
             yield Static("Requires an exported key and verified account plan. Selecting does not contact the API. Explicit analysis can send input to Groq.", classes="description")
+            yield Button("Claude Code - personal plan", id="provider-claude", variant="warning")
+            yield Static("Prompt-only; local installed CLI, personal login, no extra billing and no managed hooks must be confirmed. No projects or tools.", classes="description")
+            yield Button("Codex - personal plan", id="provider-codex", variant="warning")
+            yield Static("Prompt-only; existing ChatGPT login, no extra billing, no managed tools. No shell or file tools.", classes="description")
+            yield Button("Antigravity - unavailable", id="provider-antigravity", disabled=True)
+            yield Static("No verified no-tools startup isolation yet.", classes="description")
+            yield Button("OpenCode - unavailable", id="provider-opencode", disabled=True)
+            yield Static("Global plugins and configuration isolation not yet verified.", classes="description")
             yield Button("Gemini CLI - disabled", id="provider-lightweight", disabled=True)
             yield Static("Legacy consumer CLI retired; successor integration not verified.", classes="description")
         yield Button("Back", id="provider-back")
@@ -449,7 +457,7 @@ class ProviderScreen(Screen):
         button_id = event.button.id
         if button_id == "provider-back":
             self.action_provider_back()
-        elif button_id in ("provider-offline", "provider-local", "provider-groq"):
+        elif button_id in ("provider-offline", "provider-local", "provider-groq", "provider-claude", "provider-codex"):
             self.app.agent_manager.set_engine(button_id.removeprefix("provider-"))
             self.update_current()
 
