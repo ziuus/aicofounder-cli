@@ -1,5 +1,2 @@
-duckduckgo-search
-rich
-python-dotenv
-textual
-groq
+# For the documented source-checkout TUI; install from the repository root.
+.[tui]

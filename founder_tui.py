@@ -10,10 +10,16 @@ from textual.containers import Horizontal, VerticalScroll
 from textual.screen import Screen
 from textual.widgets import Button, Input, Label, RichLog, Select, Static
 
-from founder_workflow import (
-    DOMAINS, FIELDS, MODEL_FIELDS, NUMERIC, STAGE_FOCUS,
-    append_record, read_ledger, render_ledger,
-)
+if __package__:
+    from .founder_workflow import (
+        DOMAINS, FIELDS, MODEL_FIELDS, NUMERIC, STAGE_FOCUS,
+        append_record, read_ledger, render_ledger,
+    )
+else:
+    from founder_workflow import (
+        DOMAINS, FIELDS, MODEL_FIELDS, NUMERIC, STAGE_FOCUS,
+        append_record, read_ledger, render_ledger,
+    )
 
 
 RECORD_TITLES = {

@@ -13,7 +13,9 @@ Thanks for your interest in improving AICoFounder CLI.
 ```bash
 python3 -m venv venv
 source venv/bin/activate
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+python tests/verify_installed.py --tui
 python main.py
 ```
 

@@ -314,7 +314,7 @@ def render_ledger(records):
     return "\n".join(lines)
 
 def cli(argv):
-    parser = argparse.ArgumentParser(prog="python main.py --founder", description="Work with a local evidence and decision ledger; no AI provider.")
+    parser = argparse.ArgumentParser(prog=("aicofounder" if __package__ else "python main.py") + " --founder", description="Work with a local evidence and decision ledger; no AI provider.")
     parser.add_argument("--db", help="Existing project database path (default: Venture workspace)")
     parser.add_argument("project")
     sub = parser.add_subparsers(dest="kind",required=True)
@@ -348,7 +348,10 @@ def cli(argv):
         elif args.kind=="show":
             print(render_ledger(read_ledger(db,args.project)))
         elif args.kind=="export":
-            from state_manager import StateManager
+            if __package__:
+                from .state_manager import StateManager
+            else:
+                from state_manager import StateManager
             manager=StateManager(args.db)
             result=manager.export_report(args.project)
             if result=="Project not found.": raise ValueError(result)

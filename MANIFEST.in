@@ -1,0 +1,9 @@
+include README.md LICENSE CONTRIBUTING.md pyproject.toml requirements.txt requirements-lock-linux-py312.txt venture.css
+recursive-include tests *.py
+global-exclude .env .env.* *.py[cod]
+prune reports
+prune venv
+prune .venv
+prune build
+prune dist
+prune .git

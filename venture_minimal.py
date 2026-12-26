@@ -5,7 +5,10 @@ from rich.console import Console
 from rich.prompt import Prompt
 from rich.panel import Panel
 from rich.live import Live
-from agent_manager import VentureAgentManager
+if __package__:
+    from .agent_manager import VentureAgentManager
+else:
+    from agent_manager import VentureAgentManager
 
 console = Console()
 

@@ -8,8 +8,12 @@ from textual.reactive import reactive
 from textual.worker import Worker, WorkerState
 from rich.text import Text
 
-from state_manager import StateManager
-from agent_manager import VentureAgentManager
+if __package__:
+    from .state_manager import StateManager
+    from .agent_manager import VentureAgentManager
+else:
+    from state_manager import StateManager
+    from agent_manager import VentureAgentManager
 
 # --- Modern Components ---
 
@@ -305,10 +309,16 @@ class MainScreen(Screen):
         if event.button.id in screens:
             self.app.push_screen(screens[event.button.id](self.state_manager, self.agent_manager, self.current_project))
         elif event.button.id == "p_founder":
-            from founder_tui import FounderWorkspace
+            if __package__:
+                from .founder_tui import FounderWorkspace
+            else:
+                from founder_tui import FounderWorkspace
             self.app.push_screen(FounderWorkspace(self.state_manager, self.current_project["name"]))
         elif event.button.id == "chat_send":
-            from founder_workflow import read_ledger, render_ledger
+            if __package__:
+                from .founder_workflow import read_ledger, render_ledger
+            else:
+                from founder_workflow import read_ledger, render_ledger
             self.query_one("#main_chat", RichLog).write(Text(render_ledger(read_ledger(self.state_manager.db_path, self.current_project["name"]))))
         elif event.button.id == "p_switch":
             self.app.pop_screen()

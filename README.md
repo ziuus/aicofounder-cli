@@ -10,40 +10,54 @@ A Python CLI for startup planning, evidence-based decisions and optional AI-assi
 
 - **Gemini CLI Bridge (held)**: Previously used the existing `gemini` login; unattended tool approval is disabled pending a verified read-only integration. Offline founder decisions are available now.
 - **Rich Terminal UI**: Gorgeous formatting, spinners, and Markdown rendering powered by `rich`.
-- **Autonomous Research**: Free, real-time web scraping using `duckduckgo-search` to find direct competitors and market data.
+- **Optional research integration (not live-tested)**: uses `ddgs` for search and requires verified, authorized provider setup where applicable.
 - **Brutal Validation**: Critically analyzes your idea, points out flaws, identifies your USP, and gives you a tech stack roadmap.
 - **MVP Codebase Validation**: (New!) Analyze your existing repository to audit your code's scalability, technical debt, and implementation maturity.
 - **Auto-Reports**: Saves a detailed `.md` report of your validation session to your local machine.
 
 ## Installation
 
-1. Use Python 3.10+ for the offline founder workflow. Optional interactive AI modes require their dependencies and a separately configured, verified provider. The Gemini bridge is held.
-2. Create a virtual environment and install dependencies:
-   ```bash
-   cd ~/Projects/aicofounder-cli
-   python3 -m venv venv
-   source venv/bin/activate
-   pip install -r requirements.txt
-   ```
+Python 3.10+ is declared; the current package candidate and terminal workflow
+were verified on CPython 3.12/Linux x86_64. Install from a checkout in a virtual
+environment; this is a local candidate, not a published PyPI release.
 
-## Usage
-
-Run the CLI tool:
-
-```bash
-source venv/bin/activate
-python main.py
+```sh
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+aicofounder --version
+aicofounder --help
 ```
 
+The installed `aicofounder --founder ...` commands use only Python's standard
+library at runtime. For the terminal UI, install the optional dependencies:
 
-
-If it doesnt work
-
-```bash
-./venv/bin/python main.py 
+```sh
+python -m pip install '.[tui]'
+aicofounder
 ```
 
-Follow the interactive prompts to share your idea, target audience, and current progress!
+The source-checkout workflow remains supported: from the repository root,
+`python -m pip install -r requirements.txt`, then `python main.py`.
+The optional interactive provider modes remain separately unverified.
+
+For the verified CPython 3.12 Linux x86_64 dependency set, the lock pins the
+public build and optional runtime wheels with SHA-256 hashes. It is not a
+cross-platform lock:
+
+```sh
+python -m pip install --require-hashes --only-binary=:all: -r requirements-lock-linux-py312.txt
+python -m pip install --no-deps --no-build-isolation .
+python -m pip check
+python tests/verify_installed.py --tui
+```
+
+The installed package keeps its local database at `~/.venture/projects.db`
+and writes new reports to `~/.venture/reports/`, not the installation
+directory. Source-checkout runs keep their legacy repository report path.
+Existing reports are not moved or deleted. Custom database exports stay
+beside that database. Neither a provider login nor credentials are required
+for local founder commands.
 
 ## Offline founder decisions (no AI provider required)
 
@@ -91,8 +105,8 @@ The previous bridge invoked the `gemini` command in headless mode (`gemini -p ".
 
 ### Local report exports
 
-The TUI uses local SQLite project state and exports Markdown into the repository's
-`reports/` directory. A custom `StateManager(db_path=...)` uses a `reports/`
+The source-checkout TUI uses local SQLite project state and exports Markdown into the repository's
+`reports/` directory; installed runs use `~/.venture/reports/`. A custom `StateManager(db_path=...)` uses a `reports/`
 directory beside that database. A completed report keeps the existing named
 timestamp format; repeats within the same second get `_2`, `_3`, etc. An
 existing file is not replaced. Exports finish in a private temporary file before

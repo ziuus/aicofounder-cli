@@ -25,7 +25,9 @@ class StateManager:
             app_dir = os.path.join(home_dir, ".venture")
             os.makedirs(app_dir, exist_ok=True)
             self.db_path = os.path.join(app_dir, "projects.db")
-            self.reports_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "reports")
+            # Installed packages may live in a read-only shared site-packages.
+            # Source-checkout users retain their original reports directory.
+            self.reports_dir = os.path.join(app_dir if __package__ else os.path.dirname(os.path.abspath(__file__)), "reports")
         else:
             self.db_path = db_path
             self.reports_dir = str(Path(db_path).absolute().parent / "reports")
@@ -76,7 +78,10 @@ class StateManager:
         """Deletes a project by name."""
         with sqlite3.connect(self.db_path) as conn:
             cursor = conn.cursor()
-            from founder_workflow import delete_ledger
+            if __package__:
+                from .founder_workflow import delete_ledger
+            else:
+                from founder_workflow import delete_ledger
             conn.execute("BEGIN IMMEDIATE")
             delete_ledger(conn, project_name)
             cursor.execute("DELETE FROM projects WHERE name = ?", (project_name,))
@@ -88,7 +93,10 @@ class StateManager:
         if not data:
             return "Project not found."
         
-        from founder_workflow import read_ledger, render_ledger
+        if __package__:
+            from .founder_workflow import read_ledger, render_ledger
+        else:
+            from founder_workflow import read_ledger, render_ledger
         decision_report = render_ledger(read_ledger(self.db_path, project_name))
         timestamp = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
         report_stem = f"Report_{report_project_component(project_name)}_{timestamp}"
