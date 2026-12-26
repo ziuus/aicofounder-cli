@@ -127,26 +127,32 @@ class ResearchScreen(BasePhaseScreen):
             self.query_one("#research_progress").add_class("hidden")
 
 class CanvasScreen(BasePhaseScreen):
+    DEFAULT_CSS = """
+    CanvasScreen .main-container { grid-size: 2 1; grid-columns: 1fr 1fr; }
+    CanvasScreen #canvas-back { height: 3; }
+    """
+
     def compose(self) -> ComposeResult:
         yield MissionHeader()
         with Container(classes="main-container"):
-            with Vertical(classes="glass-panel"):
-                yield Static("[bold cyan]2. Startup Canvas[/bold cyan]\nDefine your core value prop.")
-                yield Label("The Vision", classes="field-label")
-                self.idea_input = Input(value=self.current_project.get("idea", ""))
+            with VerticalScroll(classes="glass-panel"):
+                yield Static("[bold cyan]Project basics[/bold cyan]\nDescribe the idea, audience and problem.")
+                yield Label("Idea", classes="field-label")
+                self.idea_input = Input(value=self.current_project.get("idea", ""), id="canvas_idea")
                 yield self.idea_input
-                yield Label("Target Audience", classes="field-label")
-                self.audience_input = Input(value=self.current_project.get("audience", ""))
+                yield Label("Target audience", classes="field-label")
+                self.audience_input = Input(value=self.current_project.get("audience", ""), id="canvas_audience")
                 yield self.audience_input
-                yield Label("The Core Problem", classes="field-label")
-                self.problem_input = Input(value=self.current_project.get("problem", ""))
+                yield Label("Problem", classes="field-label")
+                self.problem_input = Input(value=self.current_project.get("problem", ""), id="canvas_problem")
                 yield self.problem_input
-                yield Button("Save & Sync", variant="primary", id="save_canvas")
-            
-            with Vertical(classes="glass-panel"):
-                yield Label("Canvas Integrity Check", classes="section-title")
+                yield Button("Save locally", variant="primary", id="save_canvas")
+
+            with VerticalScroll(classes="glass-panel"):
+                yield Label("Saved project details", classes="section-title")
                 self.summary = Static(id="canvas_summary")
                 yield self.summary
+        yield Button("Back (discard unsaved)", id="canvas-back")
         yield Footer()
 
     def on_mount(self) -> None:
@@ -159,12 +165,16 @@ class CanvasScreen(BasePhaseScreen):
             self.current_project["problem"] = self.problem_input.value.strip()
             self.state_manager.save_project(self.current_project["name"], self.current_project)
             self.update_summary()
-            self.notify_user("Canvas synchronized.")
+            self.notify_user("Project details saved locally.")
+        elif event.button.id == "canvas-back":
+            self.app.pop_screen()
 
     def update_summary(self) -> None:
-        text = f"[b]Idea:[/b] {self.current_project.get('idea', '...')}\n\n"
-        text += f"[b]Audience:[/b] {self.current_project.get('audience', '...')}\n\n"
-        text += f"[b]Problem:[/b] {self.current_project.get('problem', '...')}"
+        text = Text()
+        for key in ("idea", "audience", "problem"):
+            text.append(key.capitalize() + ": ", style="bold")
+            text.append(self.current_project.get(key) or "Not entered")
+            text.append("\n\n")
         self.query_one("#canvas_summary").update(text)
 
 class ValidationScreen(BasePhaseScreen):
@@ -273,6 +283,7 @@ class MainScreen(Screen):
                 yield Button("2. Startup Canvas", id="p2", classes="p-btn")
                 yield Button("3. Brutal Validation", id="p3", classes="p-btn")
                 yield Button("4. Technical Build", id="p4", classes="p-btn")
+                yield Button("Founder decisions (offline)", id="p_founder", classes="p-btn")
                 yield Button("Switch Project", id="p_switch", variant="error")
             
             with Vertical(id="mission-brief", classes="glass-panel"):
@@ -293,6 +304,9 @@ class MainScreen(Screen):
         }
         if event.button.id in screens:
             self.app.push_screen(screens[event.button.id](self.state_manager, self.agent_manager, self.current_project))
+        elif event.button.id == "p_founder":
+            from founder_tui import FounderWorkspace
+            self.app.push_screen(FounderWorkspace(self.state_manager, self.current_project["name"]))
         elif event.button.id == "chat_send":
             from founder_workflow import read_ledger, render_ledger
             self.query_one("#main_chat", RichLog).write(Text(render_ledger(read_ledger(self.state_manager.db_path, self.current_project["name"]))))
