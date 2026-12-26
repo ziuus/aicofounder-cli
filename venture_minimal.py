@@ -5,11 +5,14 @@ from rich.console import Console
 from rich.prompt import Prompt
 from rich.panel import Panel
 from rich.live import Live
-from agent_manager import VentureAgentManager
+if __package__:
+    from .agent_manager import VentureAgentManager
+else:
+    from agent_manager import VentureAgentManager
 
 console = Console()
 
-async def run_minimal():
+async def run_minimal(provider: str | None = None):
     console.clear()
     console.print(Panel("[bold emerald]VENTURE CORE[/bold emerald] - [dim]Minimal Analysis Mode[/dim]", border_style="green"))
     
@@ -21,7 +24,7 @@ async def run_minimal():
     console.print("\n[bold green]»[/bold green] Initializing Neural Analysis...")
     
     # 2. Setup Agent
-    manager = VentureAgentManager()
+    manager = VentureAgentManager(default_engine=provider) if provider is not None else VentureAgentManager()
     
     # 3. Stream Analysis
     console.print(f"\n[bold emerald]ANALYSIS FOR: {name.upper()}[/bold emerald]\n")
@@ -29,7 +32,7 @@ async def run_minimal():
     async for chunk in manager.get_analysis_stream(name, idea, audience):
         console.print(chunk, end="", highlight=True)
     
-    console.print("\n\n[bold green]✔[/bold green] Analysis Complete. Pushed to venture-web.")
+    console.print("\n\n[bold green]✔[/bold green] Analysis complete. This session was not exported or published.")
 
 if __name__ == "__main__":
     try:
