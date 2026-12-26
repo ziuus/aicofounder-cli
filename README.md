@@ -56,8 +56,17 @@ its outcome. The form offers only relations in that project and uses the
 same validation and append-only records as the CLI. A failed validation
 retains the form for correction; Cancel discards unsubmitted input. Review
 the prioritized actions and export a new local Markdown report. No provider
-request is needed for these screens. Structured model inputs and marketing
-brief creation remain available through the CLI below.
+request is needed for these screens.
+
+Choose **Add framework model** to select an existing hypothesis and a
+matching model from the 12-framework registry. Enter its individual fields;
+leave unknown values blank, rather than assuming zero. Numerical entries use
+the same validated, decimal-preserving scenario arithmetic as the CLI.
+Choose **Draft marketing brief** to prepare a linked audience, problem,
+creative concept, before/after, action, benefit, CTA, caption, source, rights,
+format, owner and review date. This only saves a local draft; nothing is
+rendered, posted or submitted. Both paths retain invalid input for correction,
+use project-local relations, and appear in the existing ledger and report.
 
 For dependency-free entry, run the following commands without the optional
 TUI dependencies.
@@ -105,9 +114,13 @@ name, and review project-specific evidence at 80×24 and 120×36 terminal sizes.
 The focused headless Textual tests also exercise a fresh project and canvas,
 stage, hypothesis, evidence, experiment, reported result, restart, prioritized
 review, repeated exclusive export, invalid-date correction and cancel with
-no write. They were run on Python 3.12 and Textual 8.2.8; other UI screens,
-physical terminal rendering, live providers and user accounts remain
-unverified. The historical consumer
+no write. The framework selection mapping and blank-input encoding were checked for
+all 12 schemas, with actual Textual entry, correction, restart, review and export of
+market sizing, unit economics, a customer job, and a complete draft marketing
+brief. Tests cover literal decimal values, unknowns retained as null, invalid
+nested counts, rejected cross-project/mismatched choices and missing rights.
+They were run on Python 3.12 and Textual 8.2.8; other UI screens, physical
+terminal rendering, live providers and user accounts remain unverified. The historical consumer
 Gemini CLI service [transitioned in June 2026](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/);
 the legacy bridge description above is not proof of a current free entitlement
 or quota. Check actual authorized provider setup, rights, and cost limits before
