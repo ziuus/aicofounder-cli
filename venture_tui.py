@@ -374,10 +374,14 @@ class MainScreen(Screen):
             with Vertical(id="mission-brief", classes="glass-panel"):
                 yield Label("Mission Briefing", classes="section-title")
                 yield Static(Text("Welcome back, Founder. Select a mission phase to execute strategy for ").append(self.current_project["name"], style="cyan").append("."), id="brief-text")
+                yield Button("Choose AI provider", id="p_provider")
                 yield RichLog(id="main_chat", classes="chat-box", markup=True)
                 with Horizontal(id="chat-row"):
                     yield Button("Review founder decisions", variant="primary", id="chat_send")
         yield Footer()
+
+    def on_screen_resume(self) -> None:
+        self.query_one("#status-indicator", Static).update(Text(self.agent_manager.provider_status()))
 
     def on_button_pressed(self, event: Button.Pressed) -> None:
         screens = {
@@ -389,6 +393,8 @@ class MainScreen(Screen):
         }
         if event.button.id in screens:
             self.app.push_screen(screens[event.button.id](self.state_manager, self.agent_manager, self.current_project))
+        elif event.button.id == "p_provider":
+            self.app.push_screen(ProviderScreen())
         elif event.button.id == "p_founder":
             if __package__:
                 from .founder_tui import FounderWorkspace
@@ -403,6 +409,50 @@ class MainScreen(Screen):
             self.query_one("#main_chat", RichLog).write(Text(render_ledger(read_ledger(self.state_manager.db_path, self.current_project["name"]))))
         elif event.button.id == "p_switch":
             self.app.pop_screen()
+
+class ProviderScreen(Screen):
+    """Choose the active backend for this session, without launching it."""
+    BINDINGS = [Binding("escape", "provider_back", "Back")]
+    DEFAULT_CSS = """
+    ProviderScreen #provider-options { height: 1fr; padding: 1 2; }
+    ProviderScreen #provider-options Button { width: 100%; }
+    ProviderScreen #provider-back { height: 3; }
+    """
+    def compose(self) -> ComposeResult:
+        yield MissionHeader()
+        with VerticalScroll(id="provider-options", classes="glass-panel"):
+            yield Label("AI provider (session only)", classes="section-title")
+            yield Static(id="provider-current")
+            yield Button("Offline - no model calls", id="provider-offline")
+            yield Static("Founder decisions and evidence work without AI.", classes="description")
+            yield Button("Local - your CPU model/server", id="provider-local")
+            yield Static("Requires a loopback /v1 server and model alias from the environment. No cloud key.", classes="description")
+            yield Button("Groq - hosted API (plan may charge)", id="provider-groq", variant="warning")
+            yield Static("Requires an exported key and verified account plan. Selecting does not contact the API. Explicit analysis can send input to Groq.", classes="description")
+            yield Button("Gemini CLI - disabled", id="provider-lightweight", disabled=True)
+            yield Static("Legacy consumer CLI retired; successor integration not verified.", classes="description")
+        yield Button("Back", id="provider-back")
+        yield Footer()
+
+    def update_current(self) -> None:
+        manager = self.app.agent_manager
+        self.query_one("#provider-current", Static).update(Text(manager.provider_status()))
+        self.query_one("#status-indicator", Static).update(Text(manager.provider_status()))
+
+    def on_mount(self) -> None:
+        self.update_current()
+
+    def action_provider_back(self) -> None:
+        self.app.pop_screen()
+
+    def on_button_pressed(self, event: Button.Pressed) -> None:
+        button_id = event.button.id
+        if button_id == "provider-back":
+            self.action_provider_back()
+        elif button_id in ("provider-offline", "provider-local", "provider-groq"):
+            self.app.agent_manager.set_engine(button_id.removeprefix("provider-"))
+            self.update_current()
+
 
 class ProjectButton(Button):
     def __init__(self, project_name: str, index: int):
@@ -456,13 +506,18 @@ class ProjectScreen(Screen):
 
 class VentureTUI(App):
     CSS_PATH = "venture.css"
+
+    def __init__(self, provider: str | None = None):
+        super().__init__()
+        self.startup_provider = provider
+
     def on_mount(self) -> None:
         self.state_manager = StateManager()
-        self.agent_manager = VentureAgentManager()
+        self.agent_manager = VentureAgentManager(default_engine=self.startup_provider) if self.startup_provider is not None else VentureAgentManager()
         self.push_screen(ProjectScreen())
 
-def main():
-    VentureTUI().run()
+def main(provider: str | None = None):
+    VentureTUI(provider=provider).run()
 
 if __name__ == "__main__":
     main()

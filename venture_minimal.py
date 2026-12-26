@@ -12,7 +12,7 @@ else:
 
 console = Console()
 
-async def run_minimal():
+async def run_minimal(provider: str | None = None):
     console.clear()
     console.print(Panel("[bold emerald]VENTURE CORE[/bold emerald] - [dim]Minimal Analysis Mode[/dim]", border_style="green"))
     
@@ -24,7 +24,7 @@ async def run_minimal():
     console.print("\n[bold green]»[/bold green] Initializing Neural Analysis...")
     
     # 2. Setup Agent
-    manager = VentureAgentManager()
+    manager = VentureAgentManager(default_engine=provider) if provider is not None else VentureAgentManager()
     
     # 3. Stream Analysis
     console.print(f"\n[bold emerald]ANALYSIS FOR: {name.upper()}[/bold emerald]\n")

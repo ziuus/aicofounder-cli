@@ -138,6 +138,26 @@ with persistent synthetic project data. A disposable Python 3.12 installation
 from a clean wheel and cached hash-locked dependencies passed pip check. This verifies connectivity, not comprehensive analysis quality,
 accuracy or the memory budget of every model. Physical devices remain untested.
 
+### Select the active AI provider
+
+On the project dashboard, choose **Choose AI provider** and select Offline,
+Local or Groq. Selection is session-only: no API call, web search, secret write,
+or automatic fallback occurs. Missing configuration is shown as not configured;
+a configured provider is not claimed connected until an actual response arrives.
+The legacy Gemini CLI is visible as disabled. Hosted Groq can incur charges:
+verify your specific account plan before requesting analysis.
+
+For CLI startup override, list or select explicitly:
+
+```sh
+aicofounder --providers
+aicofounder --provider offline
+aicofounder --provider local --minimal
+```
+
+An explicit flag takes precedence over AICOFOUNDER_PROVIDER for this invocation.
+The structured `--founder` commands remain offline, without any AI backend.
+
 ### Hosted Groq (optional, may incur charges depending on your account)
 
 Confirm your exact account plan, model access and usage limits before using any

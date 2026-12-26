@@ -315,18 +315,25 @@ class VentureAgentManager:
         report = await asyncio.to_thread(engine.validate_idea, idea, audience, "Startup Concept", research)
         yield require_text(report)
 
+    @property
+    def selected_engine(self) -> str:
+        return self._current_engine_name
+
     def set_engine(self, engine_name: str):
-        if engine_name not in self.engines:
-            raise ValueError(f"Unknown agent engine: {engine_name}")
+        """Session-only selection; no inference, browsing, probe or fallback."""
         if engine_name == "lightweight":
             raise ProviderError("Gemini CLI advisory bridge is disabled.")
-        if engine_name == "groq":
-            candidate = GroqEngine()
-        else:
-            candidate = LocalEngine(enabled=True)
-        if not candidate.is_available():
-            raise ProviderError("Requested AI provider is not configured.")
-        self.engines[engine_name] = candidate
+        if engine_name not in ("offline", "groq", "local"):
+            raise ValueError(f"Unknown AI provider: {engine_name}")
+        if engine_name == self._current_engine_name:
+            return
+        # Construct only the deliberately selected provider. An unconfigured
+        # provider is still selectable, but current_engine fails closed.
+        old_groq = self.engines["groq"]
+        if old_groq.client is not None:
+            old_groq.client.close()
+        self.engines["groq"] = GroqEngine(enabled=engine_name == "groq")
+        self.engines["local"] = LocalEngine(enabled=engine_name == "local")
         self._current_engine_name = engine_name
 
     def get_available_engines(self) -> list[str]:
