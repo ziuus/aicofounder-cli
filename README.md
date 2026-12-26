@@ -82,8 +82,14 @@ Offline report regression (Python standard library only):
 python3 -m unittest discover -s tests -v
 ```
 
-This validates the report/storage path only. The full Textual UI, live provider
-integration and user accounts are unverified. The historical consumer
+The standard-library tests validate storage and reports. With the declared
+optional dependencies installed, the same command also exercises the actual
+Textual project hub: create a normal named project, return to the hub, reopen
+after restart, select literal names safely, preserve an existing duplicate
+name, and review project-specific evidence at 80×24 and 120×36 terminal sizes.
+These focused headless Textual interaction tests were run on Python 3.12 and
+Textual 8.2.8; other UI screens, physical terminal rendering, live provider
+integration and user accounts remain unverified. The historical consumer
 Gemini CLI service [transitioned in June 2026](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/);
 the legacy bridge description above is not proof of a current free entitlement
 or quota. Check actual authorized provider setup, rights, and cost limits before

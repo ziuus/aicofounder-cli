@@ -6,6 +6,7 @@ from textual.binding import Binding
 from textual.screen import Screen
 from textual.reactive import reactive
 from textual.worker import Worker, WorkerState
+from rich.text import Text
 
 from state_manager import StateManager
 from agent_manager import VentureAgentManager
@@ -265,8 +266,8 @@ class MainScreen(Screen):
     def compose(self) -> ComposeResult:
         yield MissionHeader()
         with Container(id="landing-grid"):
-            with Vertical(id="phase-selector", classes="glass-panel"):
-                yield Label(f"Project: [b]{self.current_project['name']}[/b]", id="proj-tag")
+            with VerticalScroll(id="phase-selector", classes="glass-panel"):
+                yield Label(Text("Project: ").append(self.current_project["name"], style="bold"), id="proj-tag")
                 yield Button("0. Idea Discovery", id="p0", classes="p-btn")
                 yield Button("1. Deep Research", id="p1", classes="p-btn")
                 yield Button("2. Startup Canvas", id="p2", classes="p-btn")
@@ -276,7 +277,7 @@ class MainScreen(Screen):
             
             with Vertical(id="mission-brief", classes="glass-panel"):
                 yield Label("Mission Briefing", classes="section-title")
-                yield Static(f"Welcome back, Founder. Select a mission phase to execute strategy for [cyan]{self.current_project['name']}[/cyan].", id="brief-text")
+                yield Static(Text("Welcome back, Founder. Select a mission phase to execute strategy for ").append(self.current_project["name"], style="cyan").append("."), id="brief-text")
                 yield RichLog(id="main_chat", classes="chat-box", markup=True)
                 with Horizontal(id="chat-row"):
                     yield Button("Review founder decisions", variant="primary", id="chat_send")
@@ -294,32 +295,56 @@ class MainScreen(Screen):
             self.app.push_screen(screens[event.button.id](self.state_manager, self.agent_manager, self.current_project))
         elif event.button.id == "chat_send":
             from founder_workflow import read_ledger, render_ledger
-            from rich.text import Text
             self.query_one("#main_chat", RichLog).write(Text(render_ledger(read_ledger(self.state_manager.db_path, self.current_project["name"]))))
         elif event.button.id == "p_switch":
             self.app.pop_screen()
 
+class ProjectButton(Button):
+    def __init__(self, project_name: str, index: int):
+        # Project names are data, not Textual identifiers or Rich markup.
+        super().__init__(Text(f"🚀 {project_name}"), id=f"project-{index}", classes="proj-entry")
+        self.project_name = project_name
+
+
 class ProjectScreen(Screen):
+    def project_buttons(self):
+        return [
+            ProjectButton(name, index)
+            for index, name in enumerate(self.app.state_manager.list_projects())
+        ]
+
     def compose(self) -> ComposeResult:
         yield Header()
         with Vertical(id="startup-hub"):
             yield Static("✨ [bold cyan]Venture Hub[/bold cyan]", id="hub-title")
             with VerticalScroll(id="proj-list"):
-                for p in self.app.state_manager.list_projects():
-                    yield Button(f"🚀 {p}", id=f"load_{p}", classes="proj-entry")
+                yield from self.project_buttons()
             yield Input(placeholder="Enter startup name...", id="new_name")
             yield Button("Create New Startup Mission", variant="success", id="create_btn")
         yield Footer()
 
+    async def on_screen_resume(self) -> None:
+        # The same hub remains on the screen stack while a project is open.
+        # Refresh its list when returning so newly created projects are visible.
+        project_list = self.query_one("#proj-list", VerticalScroll)
+        await project_list.remove_children()
+        await project_list.mount(*self.project_buttons())
+
     def on_button_pressed(self, event: Button.Pressed) -> None:
-        if event.button.id.startswith("load_"):
-            name = event.button.id.replace("load_", "")
+        if isinstance(event.button, ProjectButton):
+            name = event.button.project_name
             data = self.app.state_manager.load_project(name)
+            if data is None:
+                self.app.notify("This project no longer exists.", severity="warning")
+                return
             data["name"] = name
             self.app.push_screen(MainScreen(self.app.state_manager, self.app.agent_manager, data))
         elif event.button.id == "create_btn":
             name = self.query_one("#new_name", Input).value.strip()
             if name:
+                if self.app.state_manager.load_project(name) is not None:
+                    self.app.notify("A project with this name already exists. Open it instead.", severity="warning")
+                    return
                 data = {"name": name, "current_phase": "discovery"}
                 self.app.state_manager.save_project(name, data)
                 self.app.push_screen(MainScreen(self.app.state_manager, self.app.agent_manager, data))
