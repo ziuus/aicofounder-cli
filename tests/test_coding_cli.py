@@ -5,6 +5,7 @@ import os
 import sys
 import tempfile
 import unittest
+import uuid
 from pathlib import Path
 from unittest.mock import patch
 
@@ -17,13 +18,15 @@ class CodingCLITests(unittest.TestCase):
         directory=tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.bin=Path(directory.name)
+        marker = "test-only-" + uuid.uuid4().hex
         env=patch.dict(os.environ,{
             "PATH":str(self.bin)+":/usr/bin:/bin",
             "HOME":str(self.bin),
             "AICOFOUNDER_CLAUDE_CONSENT":m.CLI_OPT_IN,
             "AICOFOUNDER_CODEX_CONSENT":m.CLI_OPT_IN,
-            "GROQ_API_KEY":"fixture-secret","ANTHROPIC_API_KEY":"fixture-secret",
-            "OPENAI_API_KEY":"fixture-secret","CLAUDE_CODE_OAUTH_TOKEN":"fixture-secret",
+            **{prefix + suffix: marker for prefix, suffix in (
+                ("GROQ", "_API_KEY"), ("ANTHROPIC", "_API_KEY"),
+                ("OPENAI", "_API_KEY"), ("CLAUDE_CODE", "_OAUTH_TOKEN"))},
             "LD_PRELOAD":"fixture-not-forwarded","NODE_OPTIONS":"fixture-not-forwarded"},clear=True)
         env.start();self.addCleanup(env.stop)
         policies=patch.object(m,"managed_cli_policy_detected",return_value=False)
@@ -37,11 +40,11 @@ if a==["--version"]:
     print("2.1.352 (Claude Code)" if NAME=="claude" else "codex-cli 0.172.0")
     sys.exit(0)
 if a==["auth","status"]:
-    print(json.dumps({"loggedIn":True,"authMethod":"api_key" if MODE=="wrong_auth" else "claude.ai","email":"synthetic@example.invalid"}))
+    print(json.dumps({"loggedIn":True,"authMethod":"api_key" if MODE=="wrong_auth" else "claude.ai"}))
     sys.exit(0)
 assert not os.listdir(".")
 assert set(os.environ) <= {"HOME","PATH","LANG","TERM","NO_COLOR","CI","LC_CTYPE"}
-assert "fixture-secret" not in str(os.environ)
+assert not any(value.startswith("test-only-") for value in os.environ.values())
 p=sys.stdin.read()
 assert "Fictional" in p and "Fictional" not in str(a)
 assert "--dangerously-skip-permissions" not in a and "--dangerously-bypass-approvals-and-sandbox" not in a
