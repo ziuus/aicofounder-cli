@@ -47,3 +47,29 @@ Follow the interactive prompts to share your idea, target audience, and current 
 
 ## How it works
 This tool invokes the `gemini` command in headless mode (`gemini -p "..." --output-format json`) to perform AI analysis. This means it inherits your current login session, safety settings, and AI models from the Gemini CLI.
+
+### Local report exports
+
+The TUI uses local SQLite project state and exports Markdown into the repository's
+`reports/` directory. A custom `StateManager(db_path=...)` uses a `reports/`
+directory beside that database. A completed report keeps the existing named
+timestamp format; repeats within the same second get `_2`, `_3`, etc. An
+existing file is not replaced. Exports finish in a private temporary file before
+exclusive publication; the destination filesystem must support hardlinks. If a
+write or publication fails, or the 1,000 timestamp variants are exhausted, the
+operation raises an error rather than overwrite an earlier report. This is
+verified on a disposable Linux filesystem, not all native filesystems. Use a
+trusted local report directory and simple project names without path separators;
+filename/path validation is a separate outstanding limitation.
+
+Offline report regression (Python standard library only):
+```sh
+python3 -m unittest discover -s tests -v
+```
+
+This validates the report/storage path only. The full Textual UI, live provider
+integration and user accounts are unverified. The historical consumer
+Gemini CLI service [transitioned in June 2026](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/);
+the legacy bridge description above is not proof of a current free entitlement
+or quota. Check actual authorized provider setup, rights, and cost limits before
+any hosted run. No model or web requests are needed for the offline report tests.
