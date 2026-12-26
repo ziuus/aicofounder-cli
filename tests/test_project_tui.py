@@ -388,3 +388,116 @@ class ProjectTUITests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("Review quote changes", report)
             self.assertIn("Original fictional material", report)
             self.assertIn("Draft marketing/demo briefs", report)
+
+    async def test_all_twelve_frameworks_save_restart_review_and_export(self):
+        """Enter all existing models, reject invalid saves, restart and export."""
+        from decimal import Decimal
+        from founder_workflow import MODEL_FIELDS, NUMERIC, model_values, model_outputs, read_ledger
+        from founder_tui import FounderWorkspace, FounderModelForm, field_id
+        from textual.widgets import Button, Input, Static, RichLog
+
+        # Deliberately fictional values; no actual market / financial claims.
+        SCENARIOS = {
+            "customer_job": {"segment":"FixtureSegment","context":"Shared workshop","job":"Review changed work order","workaround":"Notebook","pain":"Lost version","desired_outcome":"Trace changes"},
+            "business_model": {"segment":"FixtureMicrobusiness","value":"Order tracking","channel":"Referral","relationship":"Office help","revenue":"Subscription test","resources":"Local work queue","activities":"Validate requests","partners":"Workshop","costs":"Hosting"},
+            "alternatives": {"alternative":"FixtureSpreadsheet","switching_cost":"Relearn form","differentiator":"Audit trail","proof_needed":"One order demo"},
+            "market_size": {"currency":"INR","total_customers":"2400","reachable_customers":"130","initial_customers":"10","annual_price":"125.5"},
+            "mvp_priority": {"feature":"FixtureAudit","reach":"120","impact":"2","confidence":"0.75","effort_days":"3"},
+            "funnel": {"channel":"FixtureReferral","exposures":"200","leads":"50","sales":"10","acquisition_cost":"1000","currency":"USD"},
+            "unit_economics": {"currency":"USD","price_per_unit":"100","variable_cost_per_unit":"30.25","cash":"1200","monthly_inflow":"200","monthly_outflow":"400"},
+            "activation_retention": {"cohort":"FixtureTrial","period":"Month one","eligible_users":"100","activated_users":"50","returning_activated_users":"20"},
+            "operations": {"activity":"FixtureReceive","owner":"Coordinator","capacity":"Twenty orders","bottleneck":"Manual checking"},
+            "risk_register": {"risk":"FixtureLeak","affected_users":"Operators","control":"Local storage","review_needed":"Access audit"},
+            "investor_story": {"customer_problem":"FixtureDuplicate","evidence":"Synthetic rehearsal only","business_model":"Trial","milestone":"Prototype","funding_need":"Not yet known","use_of_funds":"Testing"},
+            "pricing": {"buyer":"FixtureBuyer","offer":"Workflow trial","currency":"EUR","proposed_price":"27.45","price_test":"Trial interview","comparison":"Spreadsheet"}
+        }
+        NEGATIVE = {
+            "market_size": ("reachable_customers","2401","Inconsistent nested counts"),
+            "mvp_priority": ("confidence","1.01","confidence is a fraction"),
+            "funnel": ("sales","51","Inconsistent nested counts"),
+            "unit_economics": ("variable_cost_per_unit","-1","nonnegative"),
+            "activation_retention": ("returning_activated_users","51","Inconsistent nested counts"),
+            "pricing": ("currency","usd","three-letter uppercase"),
+        }
+        OUTPUTS = {
+            "market_size": {"TAM annual":"301200.00","SAM annual":"16315.00","SOM annual":"1255.00"},
+            "mvp_priority": {"RICE-style ranking (reach × impact × confidence / effort days)":"60.00"},
+            "funnel":{"Lead conversion fraction":"0.25","Sales conversion fraction":"0.20","Cost per acquired customer":"100.00"},
+            "unit_economics":{"Contribution per unit":"69.75","Contribution margin fraction":"0.70","Monthly net burn":"200.00","Runway months":"6.00"},
+            "activation_retention":{"Activation fraction":"0.50","Activated-cohort retention fraction":"0.40"}
+        }
+
+        name="Synthetic independent framework project"
+        self.assertEqual(set(SCENARIOS),set(MODEL_FIELDS))
+        app=self.tui.VentureTUI()
+        async with app.run_test(size=(80,24)) as pilot:
+            await pilot.pause()
+            await self.create_project(app,pilot,name)
+            await self.click_visible(app,pilot,"#p_founder")
+            self.assertIsInstance(app.screen,FounderWorkspace)
+            for framework,(domain,fields) in MODEL_FIELDS.items():
+                hyp="hyp-"+framework.replace("_","-")
+                await self.enter_record(app,pilot,"hypothesis",{"id":hyp,"domain":domain,"claim":"Synthetic assumption "+framework,"impact":"medium"})
+                model="model-"+framework.replace("_","-")
+                await self.choose_framework(app,pilot,hyp,framework)
+                self.assertIsInstance(app.screen,FounderModelForm)
+                vals=SCENARIOS[framework]
+                self.assertEqual(set(vals),set(fields))
+                # All actual widgets filled, with save via Textual's Pilot. No calls to append_record.
+                app.screen.query_one("#record-id",Input).value=model
+                for key,value in vals.items(): app.screen.query_one("#"+field_id(key),Input).value=value
+                before=read_ledger(str(self.db),name)
+                # Test real domain-specific invalid constraints when provided; other text-only
+                # models have no required field (blank = unknown), so use common ID boundary.
+                field,bad,error=NEGATIVE.get(framework,("id","invalid id","ASCII"))
+                app.screen.query_one("#"+field_id(field),Input).value=bad
+                await self.click_visible(app,pilot,"#record-save")
+                self.assertIsInstance(app.screen,FounderModelForm)
+                self.assertIn(error,str(app.screen.query_one("#record-error",Static).render()))
+                self.assertEqual(read_ledger(str(self.db),name),before)
+                for key,value in vals.items():
+                    if key!=field:self.assertEqual(app.screen.query_one("#"+field_id(key),Input).value,value)
+                app.screen.query_one("#"+field_id(field),Input).value=model if field=="id" else vals[field]
+                # Textual ignores repeat mouse clicks during its active button effect.
+                # Observe readiness rather than relying on CPU/load-dependent timing.
+                save = app.screen.query_one("#record-save", Button)
+                for _ in range(40):
+                    if not save.has_class("-active"):
+                        break
+                    await pilot.pause(0.05)
+                self.assertFalse(save.has_class("-active"), f"{framework}: Save stayed active")
+                await self.click_visible(app,pilot,"#record-save")
+                if isinstance(app.screen, FounderModelForm):
+                    self.fail(f"{framework}: corrected Save did not finish: "
+                              + str(app.screen.query_one("#record-error", Static).render()))
+                self.assertIsInstance(app.screen,FounderWorkspace, framework)
+                row=read_ledger(str(self.db),name)[-1]
+                self.assertEqual((row["id"],row["kind"],row["hypothesis"],row["framework"],row["framework_version"]),(model,"model",hyp,framework,1))
+                expected={k:Decimal(v) if k in NUMERIC else v for k,v in vals.items()}
+                self.assertEqual(model_values(framework,row["inputs"]),expected)
+                self.assertEqual(model_outputs(framework,expected),OUTPUTS.get(framework,{}))
+        restarted=self.tui.VentureTUI()
+        async with restarted.run_test(size=(120,36)) as pilot:
+            await pilot.pause()
+            await self.workspace(restarted,pilot,name)
+            log=restarted.screen.query_one("#founder-ledger",RichLog)
+            rendered=" ".join(line.text.strip() for line in log.lines)
+            await self.click_visible(restarted,pilot,"#founder-export")
+            reports=list(Path(self.state.reports_dir).glob("*.md"))
+            self.assertEqual(len(reports),1)
+            report=reports[0].read_text()
+            for framework,values in SCENARIOS.items():
+                model="model-"+framework.replace("_","-")
+                self.assertIn(model,rendered)
+                self.assertIn(model,report)
+                for key,value in OUTPUTS.get(framework,{}).items():
+                    self.assertIn(value,rendered)
+                    self.assertIn(value,report)
+                # Unique free-text marker should survive review and export, except purely numeric/economics.
+                markers=[v for v in values.values() if v.startswith("Fixture")]
+                for value in markers:
+                    self.assertIn(value,rendered)
+                    self.assertIn(value,report)
+                row=next(r for r in read_ledger(str(self.db),name) if r["id"]==model)
+                self.assertEqual(model_values(framework,row["inputs"]),{k:Decimal(v) if k in NUMERIC else v for k,v in values.items()})
+            self.assertEqual(len(read_ledger(str(self.db),name)),24)
